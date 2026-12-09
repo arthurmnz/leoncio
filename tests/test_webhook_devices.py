@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from fastapi.testclient import TestClient
 import pytest
 
-from app.main import app
+from whatsapp_bot.main import app
 
 
 def _make_mock_admin_user():
@@ -22,11 +22,11 @@ def _make_mock_admin_user():
 
 @pytest.fixture(autouse=True)
 def _mock_webhook_db_and_user():
-    from app.db.session import get_db
+    from c3po_core.db.session import get_db
 
     mock_db = MagicMock()
     app.dependency_overrides[get_db] = lambda: mock_db
-    with patch("app.api.webhook.router.get_user_by_jid", return_value=_make_mock_admin_user()):
+    with patch("whatsapp_bot.api.webhook.router.get_user_by_jid", return_value=_make_mock_admin_user()):
         yield
     app.dependency_overrides.pop(get_db, None)
 
@@ -54,8 +54,8 @@ def test_webhook_desligar_win():
         "reason": "ok",
         "message": "💻 Comando para desligar o PC com Windows enviado com sucesso!",
     }
-    with patch("app.api.webhook.shutdown_windows", new_callable=AsyncMock, return_value=mock_result) as mock_shutdown:
-        with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.shutdown_windows", new_callable=AsyncMock, return_value=mock_result) as mock_shutdown:
+        with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
             client = TestClient(app)
             resp = client.post("/webhook", json=_build_webhook_payload("/desligar-win"))
 
@@ -78,8 +78,8 @@ def test_webhook_reiniciar_win_and_alias(cmd_str: str):
         "reason": "ok",
         "message": "💻 Comando para reiniciar o PC com Windows enviado com sucesso!",
     }
-    with patch("app.api.webhook.restart_windows", new_callable=AsyncMock, return_value=mock_result) as mock_restart:
-        with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.restart_windows", new_callable=AsyncMock, return_value=mock_result) as mock_restart:
+        with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
             client = TestClient(app)
             resp = client.post("/webhook", json=_build_webhook_payload(cmd_str))
 
@@ -102,8 +102,8 @@ def test_webhook_status_win_and_alias(cmd_str: str):
         "reason": "ok",
         "message": "🟢 PC com Windows está ONLINE (Host: PC-ARTHUR).",
     }
-    with patch("app.api.webhook.get_windows_status", new_callable=AsyncMock, return_value=mock_result) as mock_status:
-        with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.get_windows_status", new_callable=AsyncMock, return_value=mock_result) as mock_status:
+        with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
             client = TestClient(app)
             resp = client.post("/webhook", json=_build_webhook_payload(cmd_str))
 
@@ -127,8 +127,8 @@ def test_webhook_ligar_win_wol():
         "mac": "10:FF:E0:01:AA:D1",
         "message": "⚡ Pacote Wake-on-LAN enviado com sucesso para o PC com Windows (MAC: 10:FF:E0:01:AA:D1)!",
     }
-    with patch("app.api.webhook.wake_windows", new_callable=AsyncMock, return_value=mock_result) as mock_wake:
-        with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.wake_windows", new_callable=AsyncMock, return_value=mock_result) as mock_wake:
+        with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
             client = TestClient(app)
             resp = client.post("/webhook", json=_build_webhook_payload("/ligar-win"))
 

@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 import paramiko
 import pytest
 
-from app.modules.devices_control import (
+from c3po_core.modules.devices_control import (
     get_windows_ssh_config,
     get_windows_status,
     get_windows_status_sync,

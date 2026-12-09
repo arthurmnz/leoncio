@@ -7,10 +7,10 @@ from fastapi.testclient import TestClient
 import httpx
 import pytest
 
-from app.integrations.evolution.client import _get_evolution_config
-from app.main import app
-from app.modules.scheduler.config import load_scheduler_config
-from app.modules.scheduler.service import CronScheduler, render_message
+from c3po_core.modules.scheduler.config import load_scheduler_config
+from c3po_core.modules.scheduler.service import CronScheduler, render_message
+from whatsapp_bot.integrations.evolution.client import _get_evolution_config
+from whatsapp_bot.main import app
 
 
 def test_fastapi_lifespan_starts_scheduler():

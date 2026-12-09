@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from app.api.webhook import (
+from whatsapp_bot.api.webhook import (
     ActionType,
     EvolutionWebhookParser,
     ExecutionResult,
@@ -13,9 +13,9 @@ from app.api.webhook import (
     WebhookResponder,
     WebhookTriageEngine,
 )
-from app.api.webhook.handlers.agent_handler import AgentHandler, DEFAULT_FALLBACK_REPLY
-from app.api.webhook.handlers.command_handler import CommandHandler
-from app.main import app
+from whatsapp_bot.api.webhook.handlers.agent_handler import AgentHandler, DEFAULT_FALLBACK_REPLY
+from whatsapp_bot.api.webhook.handlers.command_handler import CommandHandler
+from whatsapp_bot.main import app
 
 
 def _make_payload(
@@ -169,7 +169,7 @@ async def test_agent_handler_persists_memory_and_returns_reply():
     event = EvolutionWebhookParser.parse(_make_payload("Gastei 50 no mercado"))
     decision = TriageDecision(action=ActionType.AGENT)
 
-    with patch("app.api.webhook.append_messages") as mock_append:
+    with patch("whatsapp_bot.api.webhook.append_messages") as mock_append:
         result = await handler.handle(event, decision)
 
     assert result.status == "success"
@@ -206,7 +206,7 @@ async def test_responder_supports_sync_and_async_send_text():
     )
 
     # Mock síncrono (não awaitable)
-    with patch("app.api.webhook.send_text", new=MagicMock(return_value=None)) as mock_sync:
+    with patch("whatsapp_bot.api.webhook.send_text", new=MagicMock(return_value=None)) as mock_sync:
         out = await WebhookResponder.dispatch_and_respond(event, result)
         assert out == {"status": "success", "reply": "Resposta teste"}
         mock_sync.assert_called_once_with(to=event.remote_jid, text="Resposta teste")
@@ -236,17 +236,17 @@ def _make_mock_admin_user():
 
 @pytest.fixture(autouse=True)
 def _mock_webhook_db_and_user():
-    from app.db.session import get_db
+    from c3po_core.db.session import get_db
 
     mock_db = MagicMock()
     app.dependency_overrides[get_db] = lambda: mock_db
-    with patch("app.api.webhook.router.get_user_by_jid", return_value=_make_mock_admin_user()):
+    with patch("whatsapp_bot.api.webhook.router.get_user_by_jid", return_value=_make_mock_admin_user()):
         yield
     app.dependency_overrides.pop(get_db, None)
 
 
 def test_webhook_endpoint_help_command():
-    with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
         client = TestClient(app)
         resp = client.post("/webhook", json=_make_payload("/help"))
 
@@ -258,8 +258,8 @@ def test_webhook_endpoint_help_command():
 
 
 def test_webhook_endpoint_agent_flow():
-    with patch("app.api.webhook.append_messages") as mock_append:
-        with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.append_messages") as mock_append:
+        with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
             client = TestClient(app)
             resp = client.post("/webhook", json=_make_payload("Olá C3PO", use_extended=True))
 
@@ -291,8 +291,8 @@ def test_webhook_endpoint_ignored_events_return_400(payload: dict, expected_reas
 
 
 def test_webhook_endpoint_handles_unexpected_exception_safely():
-    with patch("app.api.webhook.send_text", new_callable=AsyncMock, side_effect=RuntimeError("db_secret_error")):
-        with patch("app.api.webhook.append_messages"):
+    with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock, side_effect=RuntimeError("db_secret_error")):
+        with patch("whatsapp_bot.api.webhook.append_messages"):
             client = TestClient(app)
             resp = client.post("/webhook", json=_make_payload("Olá"))
 

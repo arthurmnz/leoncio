@@ -11,6 +11,8 @@ services:
       - "postgres:127.0.0.1"
     volumes:
       - ./config:/app/config
+      - ./packages/core:/app/packages/core
+      - ./apps/whatsapp-bot:/app/apps/whatsapp-bot
       - ./app:/app/app
     env_file:
       - .env

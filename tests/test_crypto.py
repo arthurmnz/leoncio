@@ -1,7 +1,7 @@
 from cryptography.fernet import Fernet
 import pytest
 
-from app.core.crypto import (
+from c3po_core.core.crypto import (
     decrypt_remote_jid,
     encrypt_remote_jid,
     hash_remote_jid,

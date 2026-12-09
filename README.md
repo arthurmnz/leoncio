@@ -1,206 +1,108 @@
-# WhatsApp Bot (Evolution API & Cron Scheduler)
+# C3PO — Monorepo Desacoplado (Core, WhatsApp Bot & DeskBot)
 
-Bot inteligente para WhatsApp integrado à **Evolution API**, desenvolvido em Python com arquitetura assíncrona. O projeto combina recepção e envio de mensagens via Webhook (FastAPI), agente de inteligência artificial com memória em Redis e um módulo autônomo de agendamento de mensagens (Cron Jobs) via APScheduler.
-
----
-
-## 🚀 Funcionalidades Principais
-
-### 1. Client Evolution API (`app/integrations/evolution/client.py`)
-- **Envio Assíncrono e Síncrono:** Funções `send_text` (usando `httpx.AsyncClient`) e `send_text_sync` (usando `httpx.Client`).
-- **Fallback Automático de Payload:** Tenta primeiro a estrutura v2 (`{"number": to, "text": text}`); caso receba status 400 por incompatibilidade de schema, realiza fallback transparente para o formato v1 (`{"textMessage": {"text": text}, "options": {...}}`).
-- **Resolução Automática do 9º Dígito (Brasil):** Fallback automático entre 8 e 9 dígitos para destinatários brasileiros (DDI 55), convertendo números conforme a disponibilidade na operadora/WhatsApp.
-- **Segurança e Redação de Segredos:** Mascaramento de chaves de API (`***REDACTED***`) em mensagens de log, headers e exceções `httpx.HTTPStatusError`.
-- **Validação Estrita:** Proteção contra injeção de caracteres de controle (`\r`, `\n`, `\0`) nos destinatários e timeout configurado para evitar bloqueios de rede.
-
-### 2. Agendador de Mensagens / Cron Jobs (`app/modules/scheduler/`)
-- **Modelagem e Validação Pydantic v2:**
-  - Validação estrita de expressões Cron Unix de 5 campos via APScheduler `CronTrigger`.
-  - Sanitização de destinatários (contatos `@s.whatsapp.net` e grupos `@g.us`, rejeitando caracteres inválidos e garantindo contatos numéricos válidos).
-  - Validação de fusos horários IANA (padrão: `America/Sao_Paulo`).
-- **Templates Dinâmicos:** Interpolação automática de variáveis no texto da mensagem:
-  - `{dia_semana}`: dia da semana por extenso em português (ex: *segunda-feira*).
-  - `{data}`: data formatada em `DD/MM/AAAA`.
-  - `{hora}`: hora formatada em `HH:MM`.
-  - Preservação segura de chaves arbitrárias sem quebras por `KeyError`.
-- **APScheduler Integrado:** Gerenciamento de tarefas em background (`CronScheduler`) com disparo sequencial e intervalo configurável (`delay_seconds`).
-- **Runner Independente:** CLI autônoma com controle de ciclo de vida e encerramento gracioso via sinais `SIGINT`/`SIGTERM`.
-
-### 3. Webhook & Agente Conversacional (`app/main.py`, `app/api/webhook.py`, `app/core/memory.py`, `app/agent/`)
-- **Servidor FastAPI:** Endpoint `/webhook` para receber eventos `messages.upsert` da Evolution API.
-- **Gerenciamento de Histórico:** Armazenamento de turnos no Redis com expiração automática (TTL) e comandos de reset (`/limpar`, `/clear`, `/reset`).
-- **Agente LangChain / OpenRouter:** Estrutura para processamento de linguagem natural e chamada de ferramentas (Tool Calling).
+Assistente pessoal **C3PO** estruturado em **Monorepo desacoplado**, separando o núcleo central compartilhado (`packages/core/`) das frentes de interação (`apps/whatsapp-bot/` e `apps/desk-bot/`) e centralizando a configuração de dispositivos (`config/computers.yaml`).
 
 ---
 
-## 📁 Estrutura do Projeto
+## 📁 Estrutura do Monorepo
 
 ```text
 whatsApp-bot/
 ├── config/
-│   └── scheduled_messages.json         # Configuração dos jobs agendados
-├── app/
-│   ├── main.py                         # Ponto de entrada FastAPI e lifespan do scheduler
-│   ├── api/
-│   │   ├── __init__.py
-│   │   └── webhook.py                  # Rotas de recepção de webhooks (/webhook)
-│   ├── core/
-│   │   ├── __init__.py
-│   │   └── memory.py                   # Gerenciamento de memória e histórico no Redis
-│   ├── agent/
-│   │   ├── __init__.py
-│   │   ├── agent.py                    # Agente LangChain/OpenRouter e ferramentas
-│   │   └── memory.py                   # Re-export de memória para o módulo agent
-│   ├── modules/
-│   │   ├── __init__.py
-│   │   └── scheduler/
-│   │       ├── __init__.py             # Exportações públicas do módulo
-│   │       ├── config.py               # Modelos Pydantic v2 e parser de configuração
-│   │       ├── runner.py               # Processo de execução independente do agendador
-│   │       └── service.py              # CronScheduler, renderizador e despachador
-│   └── integrations/
-│       ├── __init__.py
-│       └── evolution/
-│           ├── __init__.py             # Exportações públicas (send_text, send_text_sync)
-│           └── client.py               # Client HTTP (síncrono/assíncrono) para Evolution API
-├── tests/
-│   ├── test_app_structure.py           # Testes da estrutura arquitetural app/
-│   ├── test_cron_integration.py        # Testes de integração do lifespan e cron
-│   ├── test_evolution_client.py        # Testes unitários do client da Evolution API
-│   └── test_scheduler.py               # Testes unitários do scheduler e Pydantic
-├── docker-compose.yml                  # Orquestração do agente e serviço Redis
-├── Dockerfile                          # Imagem do container da aplicação
-├── requirements.txt                    # Dependências Python do projeto
-└── README.md                           # Documentação do projeto
+│   ├── computers.yaml                 # Perfis dos PCs (windows, cachyos) e regras de atividade
+│   ├── computers.example.yaml         # Modelo seguro de configuração de computadores
+│   └── scheduled_messages.json        # Configuração dos jobs agendados (Cron)
+├── packages/
+│   └── core/                          # Pacote compartilhado `c3po_core`
+│       ├── pyproject.toml
+│       └── c3po_core/
+│           ├── agent/                 # Agente conversacional e interface de memória
+│           ├── api/                   # Estrutura base REST (/v1) e WebSocket (/ws)
+│           ├── core/                  # Criptografia (Fernet/HMAC) e memória no Redis
+│           ├── db/                    # Modelos SQLAlchemy, RBAC, seed e repositórios
+│           └── modules/
+│               ├── devices_control/   # Wake-on-LAN, SSH e loader do computers.yaml
+│               ├── jobs_career/       # Base compartilhada do módulo de vagas e carreira
+│               └── scheduler/         # APScheduler (CronScheduler), config e runner CLI
+├── apps/
+│   ├── whatsapp-bot/                  # Frente WhatsApp (`whatsapp_bot`)
+│   │   ├── pyproject.toml
+│   │   └── whatsapp_bot/
+│   │       ├── main.py                # FastAPI principal (inclui /webhook, /v1 e /ws)
+│   │       ├── api/webhook/           # Pipeline em 4 camadas (parser, triage, handlers, responder)
+│   │       └── integrations/evolution/# Client HTTP (async/sync) para Evolution API
+│   └── desk-bot/                      # Frente DeskBot (estrutura preparada para subtree)
+│       ├── README.md                  # Guia de integração via `git subtree` sem segredos
+│       ├── iot/                       # Firmware ESP32 + ILI9341 (futuro `deskbot/`)
+│       ├── server/                    # Cérebro Homelab + Mosquitto (futuro `deskbot-server/`)
+│       └── pc-agent/                  # Agente PC Windows/CachyOS (futuro `deskbot-pc/`)
+├── app/                               # Shim limpo de compatibilidade retroativa (`app.*`)
+├── alembic/                           # Migrações de banco de dados apontando para `c3po_core.db`
+├── tests/                             # Suíte de testes automatizados (pytest)
+├── alembic.ini
+├── pyproject.toml                     # Configuração central do Monorepo e pytest
+├── Dockerfile
+├── docker-compose.yml
+└── requirements.txt
 ```
 
 ---
 
-## ⚙️ Variáveis de Ambiente
+## 🚀 Principais Componentes
 
-Crie um arquivo `.env` na raiz do projeto baseado no `.env.example`:
+1. **Núcleo Compartilhado (`packages/core/` -> `c3po_core`)**
+   - **Criptografia & RBAC (`core/`, `db/`):** Hash determinístico HMAC-SHA256 para busca O(1), criptografia reversível Fernet do `remoteJid` e controle de permissões por `Role`/`Permission`.
+   - **Memória Redis (`core/memory.py`):** Histórico conversacional por usuário com TTL de 24h.
+   - **Controle de Dispositivos (`modules/devices_control/`):** Wake-on-LAN, controle SSH e carregamento validado (Pydantic v2) de `config/computers.yaml` com prioridade `GAMING > CODING > MEDIA > IDLE > AWAY > OFFLINE`.
+   - **Agendador (`modules/scheduler/`):** Cron Jobs via APScheduler com templates `{dia_semana}`, `{data}` e `{hora}`.
+   - **APIs Base (`api/v1/`, `api/ws/`):** Health check REST em `GET /v1/health` e canal WebSocket em `/ws/events`.
 
-```bash
-# Evolution API
-EVOLUTION_API_URL=http://localhost:8080
-EVOLUTION_API_KEY=sua-chave-api-evolution
-EVOLUTION_INSTANCE=sua_instancia
+2. **Frente WhatsApp (`apps/whatsapp-bot/` -> `whatsapp_bot`)**
+   - Recepção de eventos `messages.upsert` em `POST /webhook`.
+   - Triagem RBAC e comandos administrativos (`/help`, `/registrar`, `/ligar-win`, `/desligar-win`, `/reiniciar-win`, `/status-win`).
+   - Client Evolution API com fallback v2 -> v1, resolução do 9º dígito brasileiro e redação de segredos em logs/exceções.
 
-# LLM / OpenRouter
-OPENROUTER_API_KEY=sua-chave-openrouter
-
-# Redis / Cache
-CACHE_REDIS_URI=redis://localhost:6379/0
-CACHE_REDIS_ENABLED=true
-```
-
----
-
-## 🛠️ Como Executar
-
-### 1. Preparação do Ambiente
-
-Ative o ambiente virtual e instale as dependências:
-
-```bash
-# Ativação do virtualenv
-source venv/bin/activate
-
-# Instalação de dependências (se necessário)
-pip install -r requirements.txt
-```
+3. **Frente DeskBot (`apps/desk-bot/`)**
+   - Diretórios `iot/`, `server/` e `pc-agent/` preparados para receber os componentes de `/home/arthurmnz/code/desk-bot` via `git subtree` preservando histórico e bloqueando segredos (`.env`, `secrets.h`). Consulte [apps/desk-bot/README.md](apps/desk-bot/README.md).
 
 ---
 
-### 2. Usando o Client da Evolution API
+## ⚙️ Configuração e Variáveis de Ambiente
 
-Você pode importar e utilizar o client diretamente em seus scripts ou módulos:
+Crie um arquivo `.env` na raiz com base no `.env.example` (nunca versione `.env` nem `secrets.h`):
 
-#### Envio Assíncrono (`send_text`):
-```python
-import asyncio
-from app.integrations.evolution import send_text
-
-async def main():
-    resposta = await send_text(
-        to="5511999999999",
-        text="Olá! Mensagem enviada via Evolution Client assíncrono."
-    )
-    print(resposta)
-
-asyncio.run(main())
-```
-
-#### Envio Síncrono (`send_text_sync`):
-```python
-from app.integrations.evolution import send_text_sync
-
-resposta = send_text_sync(
-    to="5511999999999",
-    text="Olá! Mensagem enviada via Evolution Client síncrono."
-)
-print(resposta)
-```
+- **Evolution API & Servidor:** `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE`, `PORT`
+- **Redis & PostgreSQL:** `CACHE_REDIS_URI`, `DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
+- **Segurança & RBAC:** `ENCRYPTION_KEY`, `HMAC_SECRET`, `SYSTEM_REGISTRATION_PASSWORD`, `ADMIN_REMOTE_JIDS`
+- **Computadores (`config/computers.yaml`):** `WIN_MNZ_*`, `CACHYOS_*`, `DESKBOT_BROKER`
 
 ---
 
-### 3. Configurando e Rodando o Agendador (Cron Scheduler)
+## 🛠️ Como Executar no Monorepo
 
-Edite o arquivo `config/scheduled_messages.json` para definir as mensagens e horários:
-
-```json
-{
-  "timezone": "America/Sao_Paulo",
-  "jobs": [
-    {
-      "id": "lembrete_manha",
-      "name": "Lembrete Diário da Manhã",
-      "enabled": true,
-      "cron": "0 9 * * 1-5",
-      "recipients": [
-        "5511999999999"
-      ],
-      "message": "Bom dia! Hoje é {dia_semana}, {data} e agora são {hora}. Tenha um excelente dia!",
-      "delay_seconds": 0.5
-    }
-  ]
-}
-```
-
-Para iniciar o processo do agendador:
-
+### 1. Servidor FastAPI (Webhook + APIs `/v1` e `/ws`)
 ```bash
-python -m app.modules.scheduler.runner
+./venv/bin/uvicorn whatsapp_bot.main:app --host 0.0.0.0 --port 5050 --reload
 ```
+*(Compatibilidade retroativa: `uvicorn app.main:app` continua funcionando via shim em `app/`.)*
 
-*(Opcional) Passe o caminho de um arquivo de configuração alternativo:*
+### 2. Agendador Independente (Cron Runner)
 ```bash
-python -m app.modules.scheduler.runner caminho/para/outro_config.json
+./venv/bin/python -m c3po_core.modules.scheduler.runner
 ```
+*(Opcional: informe um arquivo JSON alternativo como primeiro argumento.)*
 
----
-
-### 4. Rodando o Webhook FastAPI
-
-Para iniciar o servidor FastAPI e receber eventos de mensagens do WhatsApp:
-
-```bash
-# Execução direta com uvicorn
-uvicorn app.main:app --host 0.0.0.0 --port 5000 --reload
-```
-
-Ou através do **Docker Compose** (inicia a aplicação e o Redis):
-
+### 3. Docker Compose (Agent + Redis + PostgreSQL)
 ```bash
 docker compose up -d
 ```
 
----
+### 4. Migrações Alembic
+```bash
+./venv/bin/alembic upgrade head
+```
 
-### 5. Executando a Suíte de Testes
-
-Os testes unitários validam toda a lógica de sanitização de destinatários, fallback de formato e dígitos, proteção de segredos, modelos Pydantic e agendamentos:
-
+### 5. Suíte de Testes
 ```bash
 ./venv/bin/pytest -v
 ```

@@ -6,12 +6,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.webhook import sanitize_message_for_log
-from app.api.webhook.handlers.unauthorized_handler import UNAUTHORIZED_REPLY
-from app.db.repositories.user_repo import get_user_by_jid
-from app.db.seed import seed_initial_data
-from app.db.session import Base, get_db
-from app.main import app
+from c3po_core.db.repositories.user_repo import get_user_by_jid
+from c3po_core.db.seed import seed_initial_data
+from c3po_core.db.session import Base, get_db
+from whatsapp_bot.api.webhook import sanitize_message_for_log
+from whatsapp_bot.api.webhook.handlers.unauthorized_handler import UNAUTHORIZED_REPLY
+from whatsapp_bot.main import app
 
 
 def _make_payload(
@@ -81,7 +81,7 @@ def test_unregistered_user_is_silently_ignored_for_normal_messages_and_commands(
     client, _ = sqlite_client
     unregistered_jid = "5511900000000@s.whatsapp.net"
 
-    with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
         for msg in ["Olá, tudo bem?", "/help", "/status-win", "/desligar-win"]:
             resp = client.post("/webhook", json=_make_payload(msg, remote_jid=unregistered_jid))
             assert resp.status_code == 400
@@ -95,7 +95,7 @@ def test_unregistered_user_invalid_registration_password_or_format_is_silently_i
     client, _ = sqlite_client
     unregistered_jid = "5511900000001@s.whatsapp.net"
 
-    with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
         for invalid_cmd in [
             "/registrar",
             "/registrar SenhaMestre2026",
@@ -116,7 +116,7 @@ def test_registration_flow_with_compound_name_and_rbac_enforcement(sqlite_client
     client, session_factory = sqlite_client
     new_jid = "5511944445555@s.whatsapp.net"
 
-    with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
         # 1. Faz o registro com nome composto
         resp = client.post(
             "/webhook",
@@ -140,7 +140,7 @@ def test_registration_flow_with_compound_name_and_rbac_enforcement(sqlite_client
         assert saved_user.role.name == "user"
 
     # 2. Tentar registrar novamente avisa que já está cadastrado
-    with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
         resp_dup = client.post(
             "/webhook",
             json=_make_payload("/registrar SenhaMestre2026 Outro Nome", remote_jid=new_jid),
@@ -152,17 +152,17 @@ def test_registration_flow_with_compound_name_and_rbac_enforcement(sqlite_client
 
     # 3. Usuário comum pode usar /status-win, mas NÃO pode usar /desligar-win, /ligar-win ou /reiniciar-win
     with patch(
-        "app.api.webhook.get_windows_status",
+        "whatsapp_bot.api.webhook.get_windows_status",
         new_callable=AsyncMock,
         return_value={"online": True, "hostname": "PC", "reason": "ok", "message": "Online"},
     ):
-        with patch("app.api.webhook.send_text", new_callable=AsyncMock):
+        with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock):
             resp_status = client.post("/webhook", json=_make_payload("/status-win", remote_jid=new_jid))
             assert resp_status.status_code == 200
             assert resp_status.json()["detail"]["reply"] == "pc_status_command_received"
 
     for delicate_cmd in ["/ligar-win", "/desligar-win", "/reiniciar-win"]:
-        with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+        with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
             resp_denied = client.post("/webhook", json=_make_payload(delicate_cmd, remote_jid=new_jid))
             assert resp_denied.status_code == 200
             body_denied = resp_denied.json()
@@ -181,8 +181,8 @@ def test_seeded_admins_can_execute_delicate_commands_without_manual_registration
         "reason": "ok",
         "message": "Desligando...",
     }
-    with patch("app.api.webhook.shutdown_windows", new_callable=AsyncMock, return_value=mock_shutdown_res) as mock_sh:
-        with patch("app.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
+    with patch("whatsapp_bot.api.webhook.shutdown_windows", new_callable=AsyncMock, return_value=mock_shutdown_res) as mock_sh:
+        with patch("whatsapp_bot.api.webhook.send_text", new_callable=AsyncMock) as mock_send:
             resp = client.post("/webhook", json=_make_payload("/desligar-win", remote_jid=admin_jid))
             assert resp.status_code == 200
             assert resp.json()["detail"]["reply"] == "pc_desligar_command_received"

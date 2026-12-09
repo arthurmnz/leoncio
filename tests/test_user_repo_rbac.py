@@ -2,15 +2,15 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.core.crypto import hash_remote_jid
-from app.db.models import Permission, Role, User
-from app.db.repositories.user_repo import (
+from c3po_core.core.crypto import hash_remote_jid
+from c3po_core.db.models import Permission, Role, User
+from c3po_core.db.repositories.user_repo import (
     create_registered_user,
     get_user_by_jid,
     user_has_permission,
 )
-from app.db.seed import parse_admin_remote_jids, seed_initial_data
-from app.db.session import Base
+from c3po_core.db.seed import parse_admin_remote_jids, seed_initial_data
+from c3po_core.db.session import Base
 
 
 @pytest.fixture()
