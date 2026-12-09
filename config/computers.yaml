@@ -1,0 +1,116 @@
+# Configuração centralizada dos computadores gerenciados pelo C3PO / DeskBot.
+# Segredos (senhas, IPs privados sensíveis, MACs reais se desejar, chaves SSH)
+# devem ser fornecidos exclusivamente via variáveis de ambiente (.env), nunca hardcoded aqui.
+
+activity_rules:
+  priority_order:
+    - GAMING
+    - CODING
+    - MEDIA
+    - IDLE
+    - AWAY
+    - OFFLINE
+  absent_states:
+    - AWAY
+    - OFFLINE
+  idle_timeout_seconds: 300
+  heartbeat_interval_seconds: 10
+
+mqtt:
+  broker_host_env: DESKBOT_BROKER
+  default_broker_host: 127.0.0.1
+  broker_port: 1883
+  topic_template: "desk/pc/{computer_id}/activity"
+
+computers:
+  windows:
+    display_name: "PC Windows"
+    os: windows
+    enabled: true
+    mqtt_client_id: deskbot-windows
+    activity_topic: "desk/pc/windows/activity"
+    capabilities:
+      - wol
+      - ssh
+      - activity_agent
+    wol:
+      mac_env: WIN_MNZ_MAC
+      broadcast_env: WIN_MNZ_BROADCAST
+      port_env: WIN_MNZ_WOL_PORT
+      default_broadcast: 255.255.255.255
+      default_port: 9
+    ssh:
+      host_env: WIN_MNZ_IP
+      user_env: WIN_MNZ_USER
+      password_env: WIN_MNZ_PASSWORD
+      port_env: WIN_MNZ_PORT
+      timeout_env: WIN_MNZ_TIMEOUT
+      default_port: 22
+      default_timeout: 5.0
+      commands:
+        shutdown: "shutdown /s /f /t 0"
+        restart: "shutdown /r /f /t 0"
+        status: "hostname"
+    process_catalogs:
+      fullscreen_gaming_detection: true
+      gaming: []
+      coding:
+        - code.exe
+        - cursor.exe
+        - devenv.exe
+        - pycharm64.exe
+        - idea64.exe
+        - nvim.exe
+        - arduino ide.exe
+      media:
+        - spotify.exe
+        - vlc.exe
+        - mpv.exe
+
+  cachyos:
+    display_name: "PC CachyOS (Linux)"
+    os: linux
+    enabled: true
+    mqtt_client_id: deskbot-cachyos
+    activity_topic: "desk/pc/cachyos/activity"
+    capabilities:
+      - wol
+      - ssh
+      - activity_agent
+    wol:
+      mac_env: CACHYOS_MAC
+      broadcast_env: CACHYOS_BROADCAST
+      port_env: CACHYOS_WOL_PORT
+      default_broadcast: 255.255.255.255
+      default_port: 9
+    ssh:
+      host_env: CACHYOS_IP
+      user_env: CACHYOS_USER
+      password_env: CACHYOS_PASSWORD
+      ssh_key_path_env: CACHYOS_SSH_KEY_PATH
+      port_env: CACHYOS_PORT
+      timeout_env: CACHYOS_TIMEOUT
+      default_port: 22
+      default_timeout: 5.0
+      commands:
+        shutdown: "systemctl poweroff"
+        restart: "systemctl reboot"
+        status: "hostname"
+    process_catalogs:
+      fullscreen_gaming_detection: false
+      gaming:
+        - gamescope
+        - reaper
+        - lutris-wrapper
+      coding:
+        - code
+        - nvim
+        - vim
+        - arduino-ide
+        - idea
+        - pycharm
+        - zed
+      media:
+        - spotify
+        - mpv
+        - vlc

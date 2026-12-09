@@ -7,14 +7,21 @@ env/
 .env
 .env.*
 !.env.example
+secrets.h
+**/secrets.h
+!**/secrets.h.example
 
-# Bytecode e caches do Python
+# Bytecode, empacotamento e caches do Python
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
+dist/
+build/
 
 # Testes e cobertura
 .pytest_cache/
+.pytest_coverage/
 .coverage
 htmlcov/
 
