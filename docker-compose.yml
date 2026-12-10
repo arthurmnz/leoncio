@@ -1,14 +1,16 @@
+name: ${PROJECT_NAME:-leoncio-prod}
+
 services:
   agent:
-    container_name: whatsapp_agent
+    container_name: ${PROJECT_NAME:-leoncio-prod}-agent
     build:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
-    network_mode: host
+    ports:
+      - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-5050}:5050"
     extra_hosts:
-      - "redis:127.0.0.1"
-      - "postgres:127.0.0.1"
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./config:/app/config
       - ./packages/core:/app/packages/core
@@ -21,14 +23,19 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    networks:
+      default:
+      shared_net:
+        aliases:
+          - leoncio-agent
 
   redis:
     image: redis:7-alpine
-    container_name: whatsapp_redis
+    container_name: ${PROJECT_NAME:-leoncio-prod}-redis
     restart: unless-stopped
     command: redis-server --appendonly yes
     ports:
-      - "127.0.0.1:6379:6379"
+      - "${REDIS_BIND_IP:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -36,24 +43,35 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+    networks:
+      - default
 
   postgres:
     image: postgres:16-alpine
-    container_name: whatsapp_postgres
+    container_name: ${PROJECT_NAME:-leoncio-prod}-postgres
     restart: unless-stopped
     environment:
+      PGPORT: 5433
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-whatsapp_bot}
     ports:
-      - "127.0.0.1:5433:5433"
+      - "${DB_BIND_IP:-127.0.0.1}:${DB_PORT:-5433}:5433"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-whatsapp_bot}"]
+      test: ["CMD-SHELL", "pg_isready -p 5433 -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-whatsapp_bot}"]
       interval: 5s
       timeout: 3s
       retries: 5
+    networks:
+      - default
+
+networks:
+  default:
+  shared_net:
+    name: ${SHARED_NETWORK:-homelab-prod-net}
+    external: true
 
 volumes:
   redis_data:
