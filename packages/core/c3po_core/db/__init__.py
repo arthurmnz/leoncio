@@ -11,14 +11,13 @@ from c3po_core.db.seed import (
     parse_admin_remote_jids,
     seed_initial_data,
 )
-from c3po_core.db.session import Base, engine, get_db, normalize_database_url, SessionLocal
+from c3po_core.db.session import Base, engine, get_db, SessionLocal
 
 __all__ = [
     "Base",
     "engine",
     "SessionLocal",
     "get_db",
-    "normalize_database_url",
     "Permission",
     "Role",
     "User",

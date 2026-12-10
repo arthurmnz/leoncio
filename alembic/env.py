@@ -13,7 +13,7 @@ if _CORE_PATH not in sys.path:
     sys.path.insert(0, _CORE_PATH)
 
 import c3po_core.db.models  # noqa: F401 - garante registro dos modelos no Base.metadata
-from c3po_core.db.session import Base, DEFAULT_DATABASE_URL, normalize_database_url
+from c3po_core.db.session import Base
 
 load_dotenv()
 
@@ -26,7 +26,7 @@ target_metadata = Base.metadata
 
 
 def get_url() -> str:
-    return normalize_database_url(os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL))
+    return os.environ.get("DATABASE_URL")
 
 
 def run_migrations_offline() -> None:
