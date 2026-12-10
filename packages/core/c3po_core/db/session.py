@@ -4,20 +4,7 @@ import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, Session, sessionmaker
 
-DEFAULT_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/whatsapp_bot"
-
-
-def normalize_database_url(raw_url: str | None) -> str:
-    """Normaliza a URL de conexão SQLAlchemy e aplica fallback seguro para desenvolvimento."""
-    cleaned = (raw_url or "").strip()
-    if not cleaned:
-        return DEFAULT_DATABASE_URL
-    if cleaned.startswith("postgres://"):
-        return "postgresql://" + cleaned[len("postgres://") :]
-    return cleaned
-
-
-DATABASE_URL = normalize_database_url(os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL))
+DATABASE_URL = os.environ.get("DATABASE_URL")
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 

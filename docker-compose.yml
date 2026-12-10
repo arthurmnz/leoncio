@@ -69,6 +69,7 @@ services:
 
 networks:
   default:
+    driver: bridge
   shared_net:
     name: ${SHARED_NETWORK:-homelab-prod-net}
     external: true
